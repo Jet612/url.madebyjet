@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { ShortenedLink } from '../types';
 import Link from 'next/link';
-import { Copy, ExternalLink, Trash2, Check, QrCode, Download, Pencil, Loader2 } from 'lucide-react';
+import { Copy, ExternalLink, Trash2, Check, QrCode, Download, Pencil, Loader2, BarChart3 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { QRCodeCanvas } from 'qrcode.react';
+import LinkStats from './LinkStats';
 
 interface LinkCardProps {
   link: ShortenedLink;
@@ -12,9 +13,10 @@ interface LinkCardProps {
   /** Saves a new destination; resolves to an error message or null on success. */
   onEdit: (id: string, originalUrl: string) => Promise<string | null>;
   canEdit: boolean;
+  canViewStats: boolean;
 }
 
-type Panel = 'qr' | 'edit' | null;
+type Panel = 'qr' | 'edit' | 'stats' | null;
 
 const CHIP_COLORS = ['bg-pop-yellow', 'bg-pop-blue', 'bg-pop-green', 'bg-pop-pink'];
 
@@ -27,7 +29,7 @@ function chipColor(id: string) {
 
 const ICON = { size: 16, strokeWidth: 2.4, 'aria-hidden': true } as const;
 
-const LinkCard: React.FC<LinkCardProps> = ({ link, onDelete, onVisit, onEdit, canEdit }) => {
+const LinkCard: React.FC<LinkCardProps> = ({ link, onDelete, onVisit, onEdit, canEdit, canViewStats }) => {
   const [copied, setCopied] = useState(false);
   const [panel, setPanel] = useState<Panel>(null);
   const [qrCopied, setQrCopied] = useState(false);
@@ -104,9 +106,10 @@ const LinkCard: React.FC<LinkCardProps> = ({ link, onDelete, onVisit, onEdit, ca
     }
   };
 
+  // Open through the short link so the visit is recorded like any other click
   const handleVisit = () => {
     onVisit(link.id);
-    window.open(link.originalUrl, '_blank');
+    window.open(displayUrl, '_blank');
   };
 
   return (
@@ -139,10 +142,19 @@ const LinkCard: React.FC<LinkCardProps> = ({ link, onDelete, onVisit, onEdit, ca
         </div>
 
         <div className="flex items-center justify-between gap-3 sm:justify-end">
-          <div className="min-w-[68px] rounded-xl border-2 border-ink bg-cream px-3 py-1 text-center">
-            <p className="text-lg font-extrabold leading-tight tabular-nums sm:text-xl">{link.clicks.toLocaleString()}</p>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-muted">clicks</p>
-          </div>
+          <button
+            type="button"
+            onClick={() => togglePanel('stats')}
+            aria-expanded={panel === 'stats'}
+            aria-label={`${link.clicks.toLocaleString()} clicks. Show click history`}
+            title="Click history"
+            className={`min-w-[68px] rounded-xl border-2 border-ink px-3 py-1 text-center transition-[transform,box-shadow,background-color] duration-150 hover:-translate-y-px hover:shadow-pop-sm active:translate-y-0 active:shadow-none ${panel === 'stats' ? 'bg-pop-blue shadow-pop-sm' : 'bg-cream hover:bg-pop-blue'}`}
+          >
+            <span className="block text-lg font-extrabold leading-tight tabular-nums sm:text-xl">{link.clicks.toLocaleString()}</span>
+            <span className="flex items-center justify-center gap-1 text-[10px] font-bold uppercase tracking-wider text-muted">
+              <BarChart3 size={10} strokeWidth={3} aria-hidden="true" /> clicks
+            </span>
+          </button>
 
           <div className="flex gap-1.5">
             <button
@@ -178,8 +190,8 @@ const LinkCard: React.FC<LinkCardProps> = ({ link, onDelete, onVisit, onEdit, ca
               type="button"
               onClick={handleVisit}
               className="icon-btn hover:bg-pop-blue"
-              aria-label="Open original URL"
-              title="Open original URL"
+              aria-label="Open link"
+              title="Open link"
             >
               <ExternalLink {...ICON} />
             </button>
@@ -253,6 +265,19 @@ const LinkCard: React.FC<LinkCardProps> = ({ link, onDelete, onVisit, onEdit, ca
                   </Link>
                 </div>
               )}
+            </div>
+          </motion.div>
+        )}
+        {panel === 'stats' && (
+          <motion.div
+            key="stats"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            className="overflow-hidden"
+          >
+            <div className="mt-3 border-t-2 border-dashed border-ink pt-4">
+              <LinkStats linkId={link.id} allTimeClicks={link.clicks} canView={canViewStats} />
             </div>
           </motion.div>
         )}

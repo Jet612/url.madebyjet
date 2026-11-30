@@ -21,11 +21,14 @@ export async function getEntitlements(): Promise<(Entitlements & { userId: strin
     }
   }
 
+  const isPro = unlimited || customSlugs || editLinks;
+
   return {
     userId,
-    plan: unlimited || customSlugs || editLinks ? 'pro' : 'free',
+    plan: isPro ? 'pro' : 'free',
     linkLimit: unlimited ? Infinity : FREE_LINK_LIMIT,
     customSlugs,
     editLinks,
+    clickHistory: isPro,
   };
 }

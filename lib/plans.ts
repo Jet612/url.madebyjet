@@ -19,6 +19,8 @@ export interface Entitlements {
   linkLimit: number;
   customSlugs: boolean;
   editLinks: boolean;
+  /** Clicks over time, top sources, countries and devices. Included with any Pro feature. */
+  clickHistory: boolean;
 }
 
 /** Allowed characters/length for short codes and custom slugs. */
