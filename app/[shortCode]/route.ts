@@ -1,6 +1,7 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { SLUG_PATTERN } from '@/lib/plans';
+import { countryCode, deviceType, isBot, referrerHost } from '@/lib/clickTracking';
 
 // GET - Redirect to original URL
 export async function GET(
@@ -24,11 +25,34 @@ export async function GET(
       return new NextResponse('Link not found', { status: 404 });
     }
 
-    // Increment click count (fire and forget to avoid blocking redirect)
-    prisma.shortLink.update({
-      where: { id: link.id },
-      data: { clicks: { increment: 1 } },
-    }).catch(err => console.error('Error updating clicks:', err));
+    const userAgent = request.headers.get('user-agent') ?? '';
+
+    if (!isBot(userAgent)) {
+      const event = {
+        linkId: link.id,
+        referrer: referrerHost(request.headers.get('referer')),
+        country: countryCode(request.headers.get('x-vercel-ip-country')),
+        device: deviceType(userAgent),
+      };
+
+      // Record the click after the redirect is sent so it never slows the visitor down
+      after(async () => {
+        try {
+          await prisma.shortLink.update({
+            where: { id: link.id },
+            data: { clicks: { increment: 1 } },
+          });
+        } catch (err) {
+          console.error('Error updating clicks:', err);
+        }
+
+        try {
+          await prisma.clickEvent.create({ data: event });
+        } catch (err) {
+          console.error('Error recording click event:', err);
+        }
+      });
+    }
 
     return NextResponse.redirect(link.originalUrl);
   } catch (error) {
@@ -36,4 +60,3 @@ export async function GET(
     return new NextResponse('Internal server error', { status: 500 });
   }
 }
-

@@ -19,8 +19,23 @@ model ShortLink {
   clicks      Int      @default(0)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+  clickEvents ClickEvent[]
 
   @@index([userId])
   @@index([shortCode])
+}
+
+// One row per (non-bot) visit to a short link, used for Pro click history.
+// No IP addresses or full user agents are stored.
+model ClickEvent {
+  id        String    @id @default(cuid())
+  linkId    String
+  link      ShortLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+  referrer  String?   // referring hostname, null when direct/unknown
+  country   String?   // ISO 3166-1 alpha-2 from Vercel's geo header
+  device    String?   // "mobile" | "tablet" | "desktop"
+
+  @@index([linkId, createdAt])
 }
 

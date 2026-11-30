@@ -39,6 +39,7 @@ export default function Home() {
           linkLimit: status.linkLimit,
           customSlugs: status.customSlugs,
           editLinks: status.editLinks,
+          clickHistory: status.clickHistory,
         });
         if (status.isOverLimit) {
           router.push('/subscription-cleanup');
@@ -133,23 +134,11 @@ export default function Home() {
     }
   };
 
-  const handleVisit = async (id: string) => {
-    try {
-      await fetch(`/api/links/${id}`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ incrementClicks: true }),
-      });
-
-      // Optimistically update the UI
-      setLinks(prev => prev.map(l =>
-        l.id === id ? { ...l, clicks: l.clicks + 1 } : l
-      ));
-    } catch (err) {
-      console.error('Error updating clicks:', err);
-    }
+  // The card opens the short link, which records the click server-side; mirror it in the UI
+  const handleVisit = (id: string) => {
+    setLinks(prev => prev.map(l =>
+      l.id === id ? { ...l, clicks: l.clicks + 1 } : l
+    ));
   };
 
   // Returns an error message, or null on success
@@ -351,6 +340,7 @@ export default function Home() {
                       onVisit={handleVisit}
                       onEdit={handleEdit}
                       canEdit={plan?.editLinks === true}
+                      canViewStats={plan?.clickHistory === true}
                     />
                   ))
                 ) : (
