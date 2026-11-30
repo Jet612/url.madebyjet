@@ -16,10 +16,10 @@ export default async function CleanupPage() {
   const links = await getUserLinks();
 
   return (
-    <div className="min-h-screen bg-slate-950 font-sans text-slate-100 selection:bg-brand-500/30">
+    <div className="min-h-screen">
       <Header variant="disabled" sticky={true} />
 
-      <main className="max-w-4xl mx-auto px-4 py-12">
+      <main className="mx-auto max-w-4xl px-4 py-10 sm:px-6 sm:py-12">
         <CleanupClient
           initialLinks={links}
           limit={status.limit}

@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { useUser, UserButton } from '@clerk/nextjs';
+import Logo from './Logo';
 
 interface HeaderProps {
   variant?: 'default' | 'simple' | 'disabled';
@@ -12,53 +13,53 @@ interface HeaderProps {
 
 export default function Header({ variant = 'default', showPricing = false, sticky = false }: HeaderProps) {
   const { isSignedIn, isLoaded } = useUser();
-
-  const headerClasses = sticky
-    ? 'py-4 border-b border-white/5 bg-slate-950/50 backdrop-blur-md sticky top-0 z-50'
-    : 'py-4';
-
-  const logoClasses = variant === 'disabled'
-    ? 'flex items-center gap-2 font-poppins font-bold text-xl tracking-tighter text-slate-100 opacity-50 cursor-not-allowed pointer-events-none'
-    : 'flex items-center gap-2 font-poppins font-bold text-xl tracking-tighter text-slate-100';
+  const disabled = variant === 'disabled';
 
   return (
-    <header className={headerClasses}>
-      <div className="max-w-4xl mx-auto px-4 flex items-center justify-between">
-        <Link href="/" className={logoClasses}>
-          <img src="https://madebyjet.dev/favicon.png" alt="Logo" width={30} height={30} />
-          <span>Jet<span className="text-brand-400">Short</span></span>
+    <header className={sticky ? 'sticky top-0 z-50 border-b-2 border-ink bg-cream/90 backdrop-blur' : ''}>
+      <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-4 sm:px-6 sm:py-5">
+        <Link
+          href="/"
+          aria-label="JetShort home"
+          aria-disabled={disabled || undefined}
+          tabIndex={disabled ? -1 : undefined}
+          className={`rounded-xl ${disabled ? 'pointer-events-none opacity-50' : ''}`}
+        >
+          <Logo />
         </Link>
-        <div className="flex items-center gap-4">
+
+        <nav className="flex items-center gap-3">
           {variant === 'default' && (
             <>
               {showPricing && (
-                <Link href="/pricing" className="text-slate-300 hover:text-brand-400 transition-colors font-medium text-sm">
+                <Link
+                  href="/pricing"
+                  className="rounded-full border-2 border-ink bg-white px-4 py-1.5 text-sm font-bold transition-colors hover:bg-pop-yellow"
+                >
                   Pricing
                 </Link>
               )}
               {isLoaded && (
                 isSignedIn ? (
-                  <>
-                    {showPricing && <div className="h-6 w-px bg-slate-800"></div>}
-                    <UserButton />
-                  </>
+                  <UserButton />
                 ) : !showPricing ? (
-                  <div className="flex items-center gap-4">
-                    <Link href="/sign-in" className="text-slate-300 hover:text-white transition-colors font-medium text-sm">
+                  <>
+                    <Link
+                      href="/sign-in"
+                      className="px-2 text-sm font-bold underline-offset-4 hover:underline"
+                    >
                       Sign in
                     </Link>
-                    <Link href="/sign-up" className="bg-slate-800 hover:bg-slate-700 text-white px-4 py-2 rounded-lg font-medium text-sm transition-all border border-slate-700">
-                      Get Started
+                    <Link href="/sign-up" className="btn-pop bg-pop-pink px-4 py-2 text-sm">
+                      Get started
                     </Link>
-                  </div>
+                  </>
                 ) : null
               )}
             </>
           )}
-          {variant === 'simple' && isLoaded && isSignedIn && (
-            <UserButton />
-          )}
-        </div>
+          {variant === 'simple' && isLoaded && isSignedIn && <UserButton />}
+        </nav>
       </div>
     </header>
   );

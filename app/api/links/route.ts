@@ -116,18 +116,19 @@ export async function POST(request: NextRequest) {
     });
 
     return NextResponse.json(link);
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error creating link:', error);
+    const err = error as { code?: string; message?: string } | null;
 
     // Check for common Prisma errors
-    if (error?.code === 'P1001') {
+    if (err?.code === 'P1001') {
       return NextResponse.json(
         { error: 'Cannot reach database. Check your DATABASE_URL environment variable.' },
         { status: 500 }
       );
     }
 
-    if (error?.code === 'P2002') {
+    if (err?.code === 'P2002') {
       return NextResponse.json(
         { error: 'This short code already exists. Please try again.' },
         { status: 409 }
@@ -136,8 +137,8 @@ export async function POST(request: NextRequest) {
 
     // Return more detailed error message in development
     const errorMessage = process.env.NODE_ENV === 'development'
-      ? `${error?.message || 'Failed to create link'} (Code: ${error?.code || 'N/A'})`
-      : error?.message || 'Failed to create link';
+      ? `${err?.message || 'Failed to create link'} (Code: ${err?.code || 'N/A'})`
+      : err?.message || 'Failed to create link';
 
     return NextResponse.json(
       { error: errorMessage },

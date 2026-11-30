@@ -1,8 +1,21 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
+import { Bricolage_Grotesque, JetBrains_Mono } from 'next/font/google'
 import { ClerkProvider } from '@clerk/nextjs'
 import './globals.css'
-import { dark } from '@clerk/themes'
 import { PostHogProvider } from '../components/PostHogProvider'
+import { clerkAppearance } from '../lib/clerkAppearance'
+
+const display = Bricolage_Grotesque({
+  subsets: ['latin'],
+  variable: '--font-display',
+  display: 'swap',
+})
+
+const mono = JetBrains_Mono({
+  subsets: ['latin'],
+  variable: '--font-mono',
+  display: 'swap',
+})
 
 export const metadata: Metadata = {
   title: 'JetShort - URL Shortener',
@@ -21,26 +34,18 @@ export const metadata: Metadata = {
   },
 }
 
+export const viewport: Viewport = {
+  themeColor: '#FFF6E5',
+}
+
 export default function RootLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
   return (
-    <ClerkProvider
-      appearance={{
-        theme: dark,
-      }}
-    >
-      <html lang="en" suppressHydrationWarning>
-        <head>
-          <link rel="preconnect" href="https://fonts.googleapis.com" />
-          <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-          <link
-            href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Poppins:wght@400;500;600;700&display=swap"
-            rel="stylesheet"
-          />
-        </head>
+    <ClerkProvider appearance={clerkAppearance}>
+      <html lang="en" className={`${display.variable} ${mono.variable}`} suppressHydrationWarning>
         <body>
           <PostHogProvider>
             {children}

@@ -9,37 +9,30 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        background: "var(--background)",
-        foreground: "var(--foreground)",
-        brand: {
-          50: '#f0fdfa',
-          100: '#ccfbf1',
-          200: '#99f6e4',
-          300: '#5eead4',
-          400: '#2dd4bf',
-          500: '#14b8a6',
-          600: '#0d9488',
-          700: '#0f766e',
-          800: '#115e59',
-          900: '#134e4a',
-          950: '#042f2e',
+        ink: '#111111',
+        cream: '#FFF6E5',
+        muted: '#5C5648',
+        faint: '#A59F90',
+        pop: {
+          yellow: '#FFD23F',
+          pink: '#FF6FA8',
+          blue: '#5B8CFF',
+          green: '#2ED9A3',
+          red: '#FFE1E1',
+          'red-strong': '#FFC4C4',
         },
       },
-      backgroundImage: {
-        'custom-gradient': `
-          radial-gradient(circle at bottom right, rgba(255, 165, 0, 0.15), transparent 30%),
-          radial-gradient(circle at top left, rgba(20, 184, 166, 0.15), transparent 40%),
-          radial-gradient(circle at bottom left, rgba(128, 0, 128, 0.2), transparent 50%)
-        `,
+      boxShadow: {
+        'pop-sm': '2px 2px 0 0 #111111',
+        pop: '4px 4px 0 0 #111111',
+        'pop-lg': '6px 6px 0 0 #111111',
       },
       fontFamily: {
-        sans: ['Inter', 'sans-serif'],
-        mono: ['JetBrains Mono', 'monospace'],
-        poppins: ['Poppins', 'sans-serif'],
+        sans: ['var(--font-display)', 'system-ui', 'sans-serif'],
+        mono: ['var(--font-mono)', 'ui-monospace', 'monospace'],
       },
     },
   },
   plugins: [],
 }
 export default config
-

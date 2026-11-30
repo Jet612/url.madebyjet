@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { deleteLinks } from './actions';
-import { Trash2, AlertCircle, ExternalLink } from 'lucide-react';
+import { Trash2, AlertCircle, ExternalLink, Check } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 interface Link {
@@ -80,47 +80,50 @@ export default function CleanupClient({
     }
   };
 
+  const limitLabel = limit === Infinity ? 'unlimited' : limit;
+
   return (
-    <div className="max-w-4xl mx-auto">
-      <div className="bg-slate-900/50 border border-slate-800 rounded-2xl p-6 md:p-8 mb-8 backdrop-blur-sm">
-        <div className="flex items-start gap-4 mb-6">
-          <div className="p-3 bg-red-500/10 rounded-xl">
-            <AlertCircle className="text-red-400 w-8 h-8" />
+    <div className="mx-auto max-w-4xl">
+      <div className="card-pop mb-8 p-5 sm:p-8">
+        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start">
+          <div className="grid h-14 w-14 shrink-0 -rotate-6 place-items-center rounded-xl border-2 border-ink bg-pop-red shadow-pop-sm">
+            <AlertCircle className="h-7 w-7" strokeWidth={2.4} aria-hidden="true" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-white mb-2">Subscription Limit Exceeded</h1>
-            <p className="text-slate-400 leading-relaxed">
-              Your current plan (<span className="font-semibold text-brand-400 capitalize">{plan.replace(/_/g, ' ')}</span>) allows for <span className="font-semibold text-white">{limit === Infinity ? 'Unlimited' : limit}</span> links, but you currently have <span className="font-semibold text-white">{count}</span>.
+            <h1 className="mb-2 text-3xl font-extrabold tracking-tight sm:text-4xl">You&rsquo;re over your link limit</h1>
+            <p className="font-medium leading-relaxed text-muted">
+              Your current plan (<span className="font-bold capitalize text-ink">{plan.replace(/_/g, ' ')}</span>) allows for <span className="font-bold text-ink">{limitLabel}</span> links, but you currently have <span className="font-bold text-ink">{count}</span>.
             </p>
-            <p className="text-slate-400 mt-2">
-              Please delete at least <span className="font-bold text-red-400">{overLimitBy}</span> links to continue using your dashboard.
+            <p className="mt-2 font-medium text-muted">
+              Please delete at least <span className="rounded-md bg-pop-red px-1.5 font-extrabold text-ink">{overLimitBy}</span> links to continue using your dashboard.
             </p>
           </div>
         </div>
 
-        <div className="bg-slate-950/50 rounded-xl p-4 border border-slate-800 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="text-sm text-slate-400">
-              Selected: <span className="text-white font-medium">{selectedCount}</span>
+        <div className="flex flex-col gap-4 rounded-xl border-2 border-ink bg-cream p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-5 text-sm font-semibold text-muted">
+            <div>
+              Selected <span className="ml-1 font-extrabold text-ink tabular-nums">{selectedCount}</span>
             </div>
-            <div className="text-sm text-slate-400">
-              Remaining: <span className={`font-medium ${willBeUnderLimit ? 'text-green-400' : 'text-red-400'}`}>{remainingAfterDelete}</span>
-              <span className="text-slate-600 ml-1">/ {limit === Infinity ? '∞' : limit}</span>
+            <div>
+              Remaining{' '}
+              <span className={`ml-1 rounded-md px-1.5 font-extrabold tabular-nums ${willBeUnderLimit ? 'bg-pop-green text-ink' : 'bg-pop-red text-ink'}`}>
+                {remainingAfterDelete}
+              </span>
+              <span className="ml-1 text-faint">/ {limit === Infinity ? '∞' : limit}</span>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={handleDelete}
             disabled={!willBeUnderLimit || isDeleting || selectedCount === 0}
-            className={`flex items-center gap-2 px-6 py-2.5 rounded-lg font-medium transition-all ${willBeUnderLimit && selectedCount > 0
-              ? 'bg-red-500 hover:bg-red-600 text-white shadow-lg shadow-red-500/20'
-              : 'bg-slate-800 text-slate-500 cursor-not-allowed'
-              }`}
+            className="btn-pop bg-pop-pink px-5 py-2.5"
           >
-            {isDeleting ? 'Deleting...' : (
+            {isDeleting ? 'Deleting…' : (
               <>
-                <Trash2 size={18} />
-                Delete Selected & Continue
+                <Trash2 size={18} strokeWidth={2.4} aria-hidden="true" />
+                Delete selected &amp; continue
               </>
             )}
           </button>
@@ -129,65 +132,65 @@ export default function CleanupClient({
 
       <div className="space-y-3">
         <AnimatePresence>
-          {links.map((link) => (
-            <motion.div
-              key={link.id}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, height: 0 }}
-              className={`group relative overflow-hidden rounded-xl border transition-all duration-200 ${selectedIds.has(link.id)
-                ? 'bg-red-500/5 border-red-500/30 shadow-[0_0_15px_-5px_rgba(239,68,68,0.1)]'
-                : 'bg-slate-800/30 border-slate-700/50 hover:border-slate-600'
-                }`}
-            >
-              <div
+          {links.map((link) => {
+            const selected = selectedIds.has(link.id);
+            return (
+              <motion.div
+                key={link.id}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, height: 0 }}
+                role="checkbox"
+                aria-checked={selected}
+                tabIndex={0}
                 onClick={() => toggleSelection(link.id)}
-                className="flex items-center gap-4 p-4 cursor-pointer"
+                onKeyDown={(e) => {
+                  if (e.key === ' ' || e.key === 'Enter') {
+                    e.preventDefault();
+                    toggleSelection(link.id);
+                  }
+                }}
+                className={`flex cursor-pointer items-center gap-4 rounded-2xl border-2 border-ink p-4 transition-[background-color,box-shadow] duration-150 ${selected ? 'bg-pop-red shadow-pop' : 'bg-white shadow-pop-sm hover:shadow-pop'}`}
               >
-                <div className={`w-5 h-5 rounded border flex items-center justify-center transition-colors ${selectedIds.has(link.id)
-                  ? 'bg-red-500 border-red-500'
-                  : 'border-slate-600 group-hover:border-slate-500 bg-slate-800'
-                  }`}>
-                  {selectedIds.has(link.id) && (
-                    <svg className="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                    </svg>
-                  )}
+                <div
+                  aria-hidden="true"
+                  className={`grid h-6 w-6 shrink-0 place-items-center rounded-md border-2 border-ink transition-colors ${selected ? 'bg-pop-pink' : 'bg-white'}`}
+                >
+                  {selected && <Check size={14} strokeWidth={3.5} />}
                 </div>
 
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="font-mono text-brand-300 font-medium truncate">
+                <div className="min-w-0 flex-1">
+                  <div className="mb-1 flex items-center gap-2">
+                    <span className="truncate font-mono font-bold">
                       {link.alias || link.shortCode}
                     </span>
-                    <span className="text-slate-600 text-xs">•</span>
-                    <span className="text-xs text-slate-500">
+                    <span className="text-xs text-faint">•</span>
+                    <span className="text-xs font-semibold text-muted">
                       {new Date(link.createdAt).toLocaleDateString()}
                     </span>
                   </div>
-                  <div className="text-sm text-slate-400 truncate flex items-center gap-2">
+                  <div className="flex items-center gap-1.5 text-sm font-medium text-muted">
                     <span className="truncate">{link.originalUrl}</span>
                     <a
                       href={link.originalUrl}
                       target="_blank"
                       rel="noreferrer"
                       onClick={(e) => e.stopPropagation()}
-                      className="text-slate-600 hover:text-slate-400 p-1"
+                      aria-label="Open original URL"
+                      className="shrink-0 rounded p-1 text-faint transition-colors hover:text-ink"
                     >
-                      <ExternalLink size={12} />
+                      <ExternalLink size={13} strokeWidth={2.4} />
                     </a>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-6 text-sm text-slate-500">
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-semibold text-slate-300">{link.clicks}</span>
-                    <span className="text-xs uppercase tracking-wider">clicks</span>
-                  </div>
+                <div className="shrink-0 rounded-xl border-2 border-ink bg-cream px-3 py-1 text-center">
+                  <p className="font-extrabold leading-tight tabular-nums">{link.clicks.toLocaleString()}</p>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-muted">clicks</p>
                 </div>
-              </div>
-            </motion.div>
-          ))}
+              </motion.div>
+            );
+          })}
         </AnimatePresence>
       </div>
     </div>
