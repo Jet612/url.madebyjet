@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ShortenedLink } from '../types';
-import { Copy, ExternalLink, Trash2, Check, QrCode, Download } from 'lucide-react';
+import Link from 'next/link';
+import { Copy, ExternalLink, Trash2, Check, QrCode, Download, Pencil, Loader2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { QRCodeCanvas } from 'qrcode.react';
 
@@ -8,7 +9,12 @@ interface LinkCardProps {
   link: ShortenedLink;
   onDelete: (id: string) => void;
   onVisit: (id: string) => void;
+  /** Saves a new destination; resolves to an error message or null on success. */
+  onEdit: (id: string, originalUrl: string) => Promise<string | null>;
+  canEdit: boolean;
 }
+
+type Panel = 'qr' | 'edit' | null;
 
 const CHIP_COLORS = ['bg-pop-yellow', 'bg-pop-blue', 'bg-pop-green', 'bg-pop-pink'];
 
@@ -21,10 +27,38 @@ function chipColor(id: string) {
 
 const ICON = { size: 16, strokeWidth: 2.4, 'aria-hidden': true } as const;
 
-const LinkCard: React.FC<LinkCardProps> = ({ link, onDelete, onVisit }) => {
+const LinkCard: React.FC<LinkCardProps> = ({ link, onDelete, onVisit, onEdit, canEdit }) => {
   const [copied, setCopied] = useState(false);
-  const [showQr, setShowQr] = useState(false);
+  const [panel, setPanel] = useState<Panel>(null);
   const [qrCopied, setQrCopied] = useState(false);
+  const [draftUrl, setDraftUrl] = useState(link.originalUrl);
+  const [saving, setSaving] = useState(false);
+  const [editError, setEditError] = useState('');
+
+  const togglePanel = (next: Exclude<Panel, null>) => {
+    setPanel(panel === next ? null : next);
+    if (next === 'edit') {
+      setDraftUrl(link.originalUrl);
+      setEditError('');
+    }
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const nextUrl = draftUrl.trim();
+    if (nextUrl === link.originalUrl) {
+      setPanel(null);
+      return;
+    }
+    setSaving(true);
+    const err = await onEdit(link.id, nextUrl);
+    setSaving(false);
+    if (err) {
+      setEditError(err);
+    } else {
+      setPanel(null);
+    }
+  };
 
   const slug = link.alias || link.shortCode;
   const displayUrl = `https://url.madebyjet.dev/${slug}`;
@@ -113,13 +147,23 @@ const LinkCard: React.FC<LinkCardProps> = ({ link, onDelete, onVisit }) => {
           <div className="flex gap-1.5">
             <button
               type="button"
-              onClick={() => setShowQr(!showQr)}
-              className={`icon-btn ${showQr ? 'bg-pop-yellow shadow-pop-sm' : 'hover:bg-pop-yellow'}`}
+              onClick={() => togglePanel('qr')}
+              className={`icon-btn ${panel === 'qr' ? 'bg-pop-yellow shadow-pop-sm' : 'hover:bg-pop-yellow'}`}
               aria-label="Show QR code"
-              aria-expanded={showQr}
+              aria-expanded={panel === 'qr'}
               title="QR code"
             >
               <QrCode {...ICON} />
+            </button>
+            <button
+              type="button"
+              onClick={() => togglePanel('edit')}
+              className={`icon-btn ${panel === 'edit' ? 'bg-pop-pink shadow-pop-sm' : 'hover:bg-pop-pink'}`}
+              aria-label="Change destination"
+              aria-expanded={panel === 'edit'}
+              title="Change destination"
+            >
+              <Pencil {...ICON} />
             </button>
             <button
               type="button"
@@ -152,9 +196,69 @@ const LinkCard: React.FC<LinkCardProps> = ({ link, onDelete, onVisit }) => {
         </div>
       </div>
 
-      <AnimatePresence initial={false}>
-        {showQr && (
+      <AnimatePresence initial={false} mode="wait">
+        {panel === 'edit' && (
           <motion.div
+            key="edit"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            className="overflow-hidden"
+          >
+            <div className="mt-3 border-t-2 border-dashed border-ink pt-4">
+              {canEdit ? (
+                <form onSubmit={handleSave}>
+                  <label htmlFor={`edit-${link.id}`} className="text-base font-extrabold">
+                    Change where this link points
+                  </label>
+                  <p className="mt-0.5 text-xs font-medium text-muted">
+                    The short link and QR code stay the same.
+                  </p>
+                  <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                    <input
+                      id={`edit-${link.id}`}
+                      type="text"
+                      inputMode="url"
+                      autoComplete="off"
+                      value={draftUrl}
+                      onChange={(e) => setDraftUrl(e.target.value)}
+                      className="min-w-0 flex-1 rounded-xl border-2 border-ink bg-white px-3 py-2 font-mono text-sm outline-none transition-shadow focus-visible:shadow-pop-sm focus-visible:outline-none"
+                    />
+                    <div className="flex gap-2">
+                      <button type="submit" disabled={saving || !draftUrl.trim()} className="btn-pop flex-1 bg-pop-pink px-4 py-2 text-sm sm:flex-none">
+                        {saving && <Loader2 size={15} strokeWidth={2.6} className="animate-spin" />}
+                        Save
+                      </button>
+                      <button type="button" onClick={() => setPanel(null)} className="btn-pop flex-1 bg-white px-4 py-2 text-sm sm:flex-none">
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                  {editError && (
+                    <p role="alert" className="mt-2 inline-block rounded-lg border-2 border-ink bg-pop-red px-2.5 py-1 text-xs font-semibold">
+                      {editError}
+                    </p>
+                  )}
+                </form>
+              ) : (
+                <div className="flex flex-col items-center gap-3 text-center sm:flex-row sm:justify-between sm:text-left">
+                  <div>
+                    <p className="text-base font-extrabold">Change where this link points</p>
+                    <p className="mt-0.5 text-sm font-medium text-muted">
+                      Fix a typo or swap the destination without reprinting your QR code. Available on Pro.
+                    </p>
+                  </div>
+                  <Link href="/pricing" className="btn-pop shrink-0 bg-pop-yellow px-4 py-2 text-sm">
+                    See Pro
+                  </Link>
+                </div>
+              )}
+            </div>
+          </motion.div>
+        )}
+        {panel === 'qr' && (
+          <motion.div
+            key="qr"
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
