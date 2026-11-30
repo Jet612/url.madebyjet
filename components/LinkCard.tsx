@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ShortenedLink } from '../types';
-import { Copy, ExternalLink, BarChart2, Trash2, Check, QrCode, Download, Image as ImageIcon } from 'lucide-react';
+import { Copy, ExternalLink, Trash2, Check, QrCode, Download } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { QRCodeCanvas } from 'qrcode.react';
 
@@ -10,12 +10,25 @@ interface LinkCardProps {
   onVisit: (id: string) => void;
 }
 
+const CHIP_COLORS = ['bg-pop-yellow', 'bg-pop-blue', 'bg-pop-green', 'bg-pop-pink'];
+
+// Stable color per link so chips don't reshuffle when the list changes
+function chipColor(id: string) {
+  let hash = 0;
+  for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
+  return CHIP_COLORS[hash % CHIP_COLORS.length];
+}
+
+const ICON = { size: 16, strokeWidth: 2.4, 'aria-hidden': true } as const;
+
 const LinkCard: React.FC<LinkCardProps> = ({ link, onDelete, onVisit }) => {
   const [copied, setCopied] = useState(false);
   const [showQr, setShowQr] = useState(false);
   const [qrCopied, setQrCopied] = useState(false);
 
-  const displayUrl = `https://url.madebyjet.dev/${link.alias || link.shortCode}`;
+  const slug = link.alias || link.shortCode;
+  const displayUrl = `https://url.madebyjet.dev/${slug}`;
+  const qrId = `qr-${link.id}`;
 
   const handleCopy = () => {
     navigator.clipboard.writeText(displayUrl);
@@ -24,11 +37,11 @@ const LinkCard: React.FC<LinkCardProps> = ({ link, onDelete, onVisit }) => {
   };
 
   const downloadQr = () => {
-    const canvas = document.getElementById(`qr-${link.id}`) as HTMLCanvasElement;
+    const canvas = document.getElementById(qrId) as HTMLCanvasElement;
     if (canvas) {
       const url = canvas.toDataURL('image/png');
       const a = document.createElement('a');
-      a.download = `qr-${link.alias || link.shortCode}.png`;
+      a.download = `qr-${slug}.png`;
       a.href = url;
       document.body.appendChild(a);
       a.click();
@@ -37,7 +50,7 @@ const LinkCard: React.FC<LinkCardProps> = ({ link, onDelete, onVisit }) => {
   };
 
   const copyQrImage = async () => {
-    const canvas = document.getElementById(`qr-${link.id}`) as HTMLCanvasElement;
+    const canvas = document.getElementById(qrId) as HTMLCanvasElement;
     if (canvas) {
       try {
         canvas.toBlob(async (blob) => {
@@ -65,77 +78,81 @@ const LinkCard: React.FC<LinkCardProps> = ({ link, onDelete, onVisit }) => {
   return (
     <motion.div
       layout
-      initial={{ opacity: 0, y: 20 }}
+      initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.95 }}
-      className="bg-slate-800/50 backdrop-blur-md border border-slate-700/50 rounded-xl p-5 hover:border-brand-500/30 transition-colors group relative overflow-hidden"
+      exit={{ opacity: 0, scale: 0.96 }}
+      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+      className="card-pop p-3 transition-shadow hover:shadow-pop-lg sm:p-3.5"
     >
-      {/* Decorative gradient blob */}
-      <div className="absolute -top-10 -right-10 w-32 h-32 bg-brand-500/20 rounded-full blur-3xl group-hover:bg-brand-500/30 transition-all duration-500" />
-      <div className="absolute -bottom-10 -left-10 w-24 h-24 bg-purple-500/10 rounded-full blur-2xl group-hover:bg-purple-500/20 transition-all duration-500" />
-
-      <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 relative z-10">
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-1">
-            <h3 className="text-xl font-mono font-semibold text-brand-300 truncate tracking-tight">
-              <span className="text-slate-500">url.madebyjet.dev/</span>{link.alias || link.shortCode}
-            </h3>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+        <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
+          <div
+            aria-hidden="true"
+            className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl border-2 border-ink text-xl font-extrabold sm:h-14 sm:w-14 sm:text-[22px] ${chipColor(link.id)}`}
+          >
+            {slug.charAt(0).toUpperCase()}
           </div>
-
-          <div className="flex items-center text-sm text-slate-400 mb-3 truncate w-full">
-            <span className="truncate max-w-[300px]">{link.originalUrl}</span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-slate-500">
-              {new Date(link.createdAt).toLocaleDateString()}
-            </span>
+          <div className="min-w-0">
+            <p className="truncate font-mono text-[15px] font-bold">
+              <span className="hidden font-medium text-faint sm:inline">url.madebyjet.dev/</span>
+              <span className="font-medium text-faint sm:hidden">/</span>
+              {slug}
+            </p>
+            <p className="mt-0.5 truncate text-[13.5px] font-medium text-muted" title={link.originalUrl}>
+              {link.originalUrl.replace(/^https?:\/\//, '')}
+            </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 md:self-center">
-          <div className="flex flex-col items-end mr-4 border-r border-slate-700/50 pr-4">
-            <span className="text-2xl font-bold text-white">{link.clicks}</span>
-            <span className="text-xs text-slate-400 uppercase tracking-widest flex items-center gap-1">
-              <BarChart2 size={10} /> Clicks
-            </span>
+        <div className="flex items-center justify-between gap-3 sm:justify-end">
+          <div className="min-w-[68px] rounded-xl border-2 border-ink bg-cream px-3 py-1 text-center">
+            <p className="text-lg font-extrabold leading-tight tabular-nums sm:text-xl">{link.clicks.toLocaleString()}</p>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-muted">clicks</p>
           </div>
 
-          <button
-            onClick={() => setShowQr(!showQr)}
-            className="p-2 rounded-lg bg-slate-700/30 hover:bg-slate-700 text-slate-300 transition-colors"
-            title="QR Code"
-          >
-            <QrCode size={18} />
-          </button>
-
-          <button
-            onClick={handleCopy}
-            className="p-2 rounded-lg bg-slate-700/30 hover:bg-slate-700 text-slate-300 transition-colors"
-            title="Copy Short Link"
-          >
-            {copied ? <Check size={18} className="text-brand-400" /> : <Copy size={18} />}
-          </button>
-
-          <button
-            onClick={handleVisit}
-            className="p-2 rounded-lg bg-slate-700/30 hover:bg-slate-700 text-slate-300 transition-colors"
-            title="Visit Original"
-          >
-            <ExternalLink size={18} />
-          </button>
-
-          <button
-            onClick={() => onDelete(link.id)}
-            className="p-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-transparent hover:border-red-500/30 transition-all"
-            title="Delete"
-          >
-            <Trash2 size={18} />
-          </button>
+          <div className="flex gap-1.5">
+            <button
+              type="button"
+              onClick={() => setShowQr(!showQr)}
+              className={`icon-btn ${showQr ? 'bg-pop-yellow shadow-pop-sm' : 'hover:bg-pop-yellow'}`}
+              aria-label="Show QR code"
+              aria-expanded={showQr}
+              title="QR code"
+            >
+              <QrCode {...ICON} />
+            </button>
+            <button
+              type="button"
+              onClick={handleCopy}
+              className={`icon-btn ${copied ? 'bg-pop-green' : 'hover:bg-pop-green'}`}
+              aria-label={copied ? 'Copied' : 'Copy short link'}
+              title="Copy short link"
+            >
+              {copied ? <Check {...ICON} /> : <Copy {...ICON} />}
+            </button>
+            <button
+              type="button"
+              onClick={handleVisit}
+              className="icon-btn hover:bg-pop-blue"
+              aria-label="Open original URL"
+              title="Open original URL"
+            >
+              <ExternalLink {...ICON} />
+            </button>
+            <button
+              type="button"
+              onClick={() => onDelete(link.id)}
+              className="icon-btn bg-pop-red hover:bg-pop-red-strong"
+              aria-label="Delete link"
+              title="Delete link"
+            >
+              <Trash2 {...ICON} />
+            </button>
+          </div>
         </div>
       </div>
 
-      <AnimatePresence>
+      <AnimatePresence initial={false}>
         {showQr && (
           <motion.div
             initial={{ height: 0, opacity: 0 }}
@@ -143,32 +160,23 @@ const LinkCard: React.FC<LinkCardProps> = ({ link, onDelete, onVisit }) => {
             exit={{ height: 0, opacity: 0 }}
             className="overflow-hidden"
           >
-            <div className="mt-4 pt-4 border-t border-slate-700/50 flex flex-col items-center justify-center p-4 bg-white/5 rounded-lg">
-              <div className="bg-white p-2 rounded-lg">
-                <QRCodeCanvas
-                  id={`qr-${link.id}`}
-                  value={displayUrl}
-                  size={120}
-                  level="H"
-                />
+            <div className="mt-3 flex flex-col items-center gap-4 border-t-2 border-dashed border-ink pt-4 sm:flex-row">
+              <div className="rounded-xl border-2 border-ink bg-white p-2">
+                <QRCodeCanvas id={qrId} value={displayUrl} size={112} level="H" />
               </div>
-              <p className="text-xs text-slate-400 mt-2 font-mono mb-3">{displayUrl}</p>
-
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={copyQrImage}
-                  className="flex items-center gap-2 px-3 py-1.5 text-xs font-medium text-slate-300 bg-slate-800/50 hover:bg-slate-700/50 rounded-lg transition-colors border border-slate-700/50 hover:border-brand-500/30"
-                >
-                  {qrCopied ? <Check size={14} className="text-brand-400" /> : <Copy size={14} />}
-                  Copy Image
-                </button>
-                <button
-                  onClick={downloadQr}
-                  className="flex items-center gap-2 px-3 py-1.5 text-xs font-medium text-slate-300 bg-slate-800/50 hover:bg-slate-700/50 rounded-lg transition-colors border border-slate-700/50 hover:border-brand-500/30"
-                >
-                  <Download size={14} />
-                  Save
-                </button>
+              <div className="min-w-0 text-center sm:text-left">
+                <p className="text-base font-extrabold">Your QR code is ready</p>
+                <p className="mt-0.5 truncate font-mono text-xs text-muted">{displayUrl}</p>
+                <div className="mt-3 flex flex-wrap justify-center gap-2 sm:justify-start">
+                  <button type="button" onClick={copyQrImage} className="btn-pop bg-pop-green px-3 py-1.5 text-sm">
+                    {qrCopied ? <Check size={15} strokeWidth={2.6} /> : <Copy size={15} strokeWidth={2.6} />}
+                    {qrCopied ? 'Copied!' : 'Copy image'}
+                  </button>
+                  <button type="button" onClick={downloadQr} className="btn-pop bg-white px-3 py-1.5 text-sm">
+                    <Download size={15} strokeWidth={2.6} />
+                    Download PNG
+                  </button>
+                </div>
               </div>
             </div>
           </motion.div>

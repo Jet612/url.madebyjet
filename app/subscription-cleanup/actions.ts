@@ -3,7 +3,6 @@
 import { currentUser, auth } from '@clerk/nextjs/server';
 import { prisma } from '@/lib/prisma';
 import { revalidatePath } from 'next/cache';
-import { redirect } from 'next/navigation';
 import { TIER_LIMITS } from '@/lib/constants';
 
 export async function getSubscriptionStatus() {

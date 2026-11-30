@@ -26,39 +26,37 @@ export default function Home() {
 
   // Fetch links from database when user is signed in
   useEffect(() => {
-    if (isLoaded && isSignedIn) {
-      checkSubscription();
-      fetchLinks();
-    } else if (isLoaded && !isSignedIn) {
-      setLinks([]);
-    }
-  }, [isLoaded, isSignedIn]);
+    if (!isLoaded || !isSignedIn) return;
 
-  const checkSubscription = async () => {
-    try {
-      const status = await getSubscriptionStatus();
-      if (status.isOverLimit) {
-        router.push('/subscription-cleanup');
+    const checkSubscription = async () => {
+      try {
+        const status = await getSubscriptionStatus();
+        if (status.isOverLimit) {
+          router.push('/subscription-cleanup');
+        }
+      } catch (err) {
+        console.error('Error checking subscription:', err);
       }
-    } catch (err) {
-      console.error('Error checking subscription:', err);
-    }
-  };
+    };
 
-  const fetchLinks = async () => {
-    setFetching(true);
-    try {
-      const response = await fetch('/api/links');
-      if (response.ok) {
-        const data = await response.json();
-        setLinks(data);
+    const fetchLinks = async () => {
+      setFetching(true);
+      try {
+        const response = await fetch('/api/links');
+        if (response.ok) {
+          const data = await response.json();
+          setLinks(data);
+        }
+      } catch (err) {
+        console.error('Error fetching links:', err);
+      } finally {
+        setFetching(false);
       }
-    } catch (err) {
-      console.error('Error fetching links:', err);
-    } finally {
-      setFetching(false);
-    }
-  };
+    };
+
+    checkSubscription();
+    fetchLinks();
+  }, [isLoaded, isSignedIn, router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -87,7 +85,7 @@ export default function Home() {
         if (errorData.code === 'LIMIT_REACHED') {
           setError(
             <span>
-              {errorData.error} Please <Link href="/pricing" className="underline hover:text-brand-400 font-medium">upgrade your plan</Link> to create more.
+              {errorData.error} Please <Link href="/pricing" className="font-bold underline decoration-2 underline-offset-2">upgrade your plan</Link> to create more.
             </span>
           );
           return;
@@ -99,10 +97,10 @@ export default function Home() {
       const newLink = await response.json();
       setLinks(prev => [newLink, ...prev]);
       setUrl('');
-    } catch (err: any) {
+    } catch (err) {
       console.error('Full error:', err);
       // Show more detailed error message
-      const errorMessage = err.message || 'Something went wrong. Please try again.';
+      const errorMessage = (err instanceof Error && err.message) || 'Something went wrong. Please try again.';
       setError(errorMessage);
     } finally {
       setLoading(false);
@@ -142,96 +140,118 @@ export default function Home() {
     }
   };
 
-  const filteredLinks = links.filter(link =>
+  const userLinks = isSignedIn ? links : [];
+  const filteredLinks = userLinks.filter(link =>
     link.originalUrl.toLowerCase().includes(filter.toLowerCase()) ||
     (link.alias && link.alias.toLowerCase().includes(filter.toLowerCase())) ||
     link.shortCode.toLowerCase().includes(filter.toLowerCase())
   );
 
+  const hasLinks = userLinks.length > 0;
+
   return (
-    <div className="min-h-screen bg-slate-950 font-sans text-slate-100 selection:bg-brand-500/30">
+    <div className="flex min-h-screen flex-col">
       <Header variant="default" showPricing={true} />
 
-      <main className="max-w-4xl mx-auto px-4 py-12">
+      <main className="mx-auto w-full max-w-4xl flex-1 px-4 sm:px-6">
 
         {/* Hero / Input Section */}
-        <section className="mb-16">
-          <div className="text-center mb-10">
-            <h1
-              className="text-4xl md:text-5xl font-bold mb-4 bg-clip-text bg-[linear-gradient(to_right,#ffffff,#e2e8f0,#99f6e4)] text-transparent"
-            >
-              Shorten Your Links
-            </h1>
-            <p className="text-slate-400 text-lg max-w-2xl mx-auto">
-              Transform long, ugly URLs into short, memorable links.
-            </p>
-          </div>
+        <section className="relative pb-10 pt-6 sm:pb-12 sm:pt-10">
+          <motion.div
+            aria-hidden="true"
+            initial={{ opacity: 0, rotate: -10, scale: 0.8 }}
+            animate={{ opacity: 1, rotate: 8, scale: 1 }}
+            transition={{ type: 'spring', stiffness: 260, damping: 18, delay: 0.15 }}
+            className="absolute right-0 top-12 hidden rounded-full border-2 border-ink bg-pop-green px-4 py-2.5 text-sm font-extrabold shadow-pop-sm sm:block"
+          >
+            + free QR codes
+          </motion.div>
 
-          <form onSubmit={handleSubmit} className="relative max-w-2xl mx-auto group">
-            <div className="absolute -inset-1 bg-[linear-gradient(to_right,#14b8a6,#a855f7,#14b8a6)] rounded-2xl opacity-30 group-hover:opacity-50 transition duration-500 blur-lg"></div>
-            <div className="relative bg-slate-900 border border-slate-700 rounded-2xl p-2 flex items-center shadow-2xl">
-              <div className="pl-4 text-slate-500">
-                <Link2 size={20} />
-              </div>
+          <h1 className="text-[52px] font-extrabold leading-[0.92] tracking-[-0.045em] sm:text-7xl md:text-[84px]">
+            Make your<br />links <span className="marker">tiny.</span>
+          </h1>
+          <p className="mt-5 max-w-md text-lg font-medium leading-snug text-muted">
+            Turn messy URLs into short links you&rsquo;d actually want to share.
+          </p>
+
+          <form onSubmit={handleSubmit} className="mt-8">
+            <div className="flex items-center gap-2 rounded-2xl border-2 border-ink bg-white p-2 pl-4 shadow-pop-lg transition-shadow focus-within:shadow-[8px_8px_0_0_#111]">
+              <Link2 size={18} strokeWidth={2.4} className="hidden shrink-0 text-faint sm:block" aria-hidden="true" />
               <input
                 type="text"
+                inputMode="url"
+                autoComplete="off"
+                aria-label="Long URL to shorten"
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
-                placeholder="Paste your long link here..."
-                className="flex-1 bg-transparent border-none text-white placeholder-slate-500 focus:ring-0 px-4 py-3 outline-none w-full"
+                placeholder="https://paste-your-long-link.com"
+                className="min-w-0 flex-1 bg-transparent py-2.5 font-mono text-sm outline-none placeholder:text-faint focus-visible:outline-none sm:text-[15px]"
               />
-
-              <div className="flex items-center gap-2 pr-2">
-                <button
-                  type="submit"
-                  disabled={loading || !url}
-                  className="bg-brand-600 hover:bg-brand-500 disabled:opacity-50 disabled:cursor-not-allowed text-white px-6 py-3 rounded-xl font-medium transition-all shadow-lg shadow-brand-500/20 flex items-center gap-2"
-                >
-                  {loading ? (
-                    <>
-                      <Loader2 className="animate-spin" size={18} />
-                      <span className="hidden sm:inline">Processing</span>
-                    </>
-                  ) : (
-                    <>
-                      Shorten <ArrowRight size={18} />
-                    </>
-                  )}
-                </button>
-              </div>
+              <button
+                type="submit"
+                disabled={loading || !url}
+                className="btn-pop shrink-0 bg-pop-pink px-4 py-3 text-[15px] sm:px-5"
+              >
+                {loading ? (
+                  <>
+                    <Loader2 className="animate-spin" size={18} strokeWidth={2.6} />
+                    <span className="hidden sm:inline">Shortening…</span>
+                  </>
+                ) : (
+                  <>
+                    Shorten<span className="hidden sm:inline"> it</span> <ArrowRight size={18} strokeWidth={2.6} />
+                  </>
+                )}
+              </button>
             </div>
-            {error && (
-              <p className="absolute -bottom-8 left-4 text-red-400 text-sm">
-                {error}
-              </p>
-            )}
+            <AnimatePresence>
+              {error && (
+                <motion.p
+                  role="alert"
+                  initial={{ opacity: 0, y: -6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  className="mt-4 inline-block rounded-xl border-2 border-ink bg-pop-red px-3 py-2 text-sm font-semibold"
+                >
+                  {error}
+                </motion.p>
+              )}
+            </AnimatePresence>
           </form>
         </section>
 
         {/* List Section */}
         <section>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-6 gap-4">
-            <h2 className="text-2xl font-bold font-poppins flex items-center gap-2">
-              Your Links <span className="text-sm font-sans font-normal text-slate-500 bg-slate-800 px-2 py-0.5 rounded-full">{links.length}</span>
+          <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <h2 className="flex items-center gap-2.5 text-3xl font-extrabold tracking-tight">
+              Your links
+              <span className="rounded-full bg-ink px-2.5 py-0.5 text-sm font-bold text-cream tabular-nums">{userLinks.length}</span>
             </h2>
 
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={16} />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" size={16} strokeWidth={2.4} aria-hidden="true" />
               <input
-                type="text"
-                placeholder="Search links..."
+                type="search"
+                aria-label="Search links"
+                placeholder="Find a link"
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
-                className="bg-slate-800/50 border border-slate-700/50 rounded-lg pl-9 pr-4 py-2 text-sm text-slate-200 focus:outline-none focus:border-brand-500/50 focus:ring-1 focus:ring-brand-500/50 transition-all w-full sm:w-64"
+                className="w-full rounded-xl border-2 border-ink bg-white py-2 pl-9 pr-3 text-sm font-semibold outline-none transition-shadow placeholder:text-faint focus-visible:shadow-pop-sm focus-visible:outline-none sm:w-56"
               />
             </div>
           </div>
 
-          <div className="grid gap-4">
+          <div className="grid gap-3.5">
             {fetching ? (
-              <div className="text-center py-20">
-                <Loader2 className="animate-spin mx-auto text-brand-400" size={32} />
-              </div>
+              [0, 1, 2].map((i) => (
+                <div key={i} className="card-pop flex animate-pulse items-center gap-4 p-3.5" aria-hidden="true">
+                  <div className="h-14 w-14 shrink-0 rounded-xl border-2 border-ink/10 bg-ink/5" />
+                  <div className="flex-1 space-y-2">
+                    <div className="h-4 w-1/3 rounded-md bg-ink/10" />
+                    <div className="h-3 w-2/3 rounded-md bg-ink/5" />
+                  </div>
+                </div>
+              ))
             ) : (
               <AnimatePresence mode="popLayout">
                 {filteredLinks.length > 0 ? (
@@ -245,16 +265,19 @@ export default function Home() {
                   ))
                 ) : (
                   <motion.div
+                    key="empty"
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
-                    className="text-center py-20 border-2 border-dashed border-slate-800 rounded-2xl bg-slate-900/20"
+                    className="rounded-2xl border-2 border-dashed border-ink bg-white/60 px-6 py-16 text-center"
                   >
-                    <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-slate-800 mb-4 text-slate-600">
-                      <Link2 size={32} />
+                    <div className="mx-auto mb-4 grid h-14 w-14 -rotate-6 place-items-center rounded-xl border-2 border-ink bg-pop-yellow shadow-pop-sm">
+                      <Link2 size={26} strokeWidth={2.6} aria-hidden="true" />
                     </div>
-                    <h3 className="text-lg font-medium text-slate-300">No links found</h3>
-                    <p className="text-slate-500 max-w-xs mx-auto mt-2">
-                      Paste a URL above to create your first shortened link.
+                    <h3 className="text-xl font-extrabold">{hasLinks ? 'No matches' : 'No links yet'}</h3>
+                    <p className="mx-auto mt-1.5 max-w-xs font-medium text-muted">
+                      {hasLinks
+                        ? 'Try a different search term.'
+                        : 'Paste a URL above to create your first short link.'}
                     </p>
                   </motion.div>
                 )}
@@ -268,4 +291,3 @@ export default function Home() {
     </div>
   );
 }
-
