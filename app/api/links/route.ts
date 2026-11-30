@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth, currentUser } from '@clerk/nextjs/server';
+import { auth } from '@clerk/nextjs/server';
 import { prisma } from '@/lib/prisma';
-import { generateShortCode } from '@/utils/base62';
-import { TIER_LIMITS } from '@/lib/constants';
+import { generateShortCode, isValidUrl } from '@/utils/base62';
+import { getEntitlements } from '@/lib/entitlements';
+import { validateSlug } from '@/lib/plans';
 
 // GET - Fetch all links for the authenticated user
 export async function GET() {
@@ -31,42 +32,15 @@ export async function GET() {
 // POST - Create a new shortened link
 export async function POST(request: NextRequest) {
   try {
-    const user = await currentUser();
-    const authObj = await auth();
+    const entitlements = await getEntitlements();
 
-    if (!user) {
+    if (!entitlements) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Check for features using Clerk billing (B2C)
-    let plan: keyof typeof TIER_LIMITS = 'generate_3_urls';
-    if (authObj.has({ feature: 'unlimited_urls' })) {
-      plan = 'unlimited_urls';
-    } else if (authObj.has({ feature: 'generate_up_to_25_links' })) {
-      plan = 'generate_up_to_25_links';
-    } else if (user.publicMetadata?.admin === true) {
-      plan = 'unlimited_urls';
-    }
-    const limit = TIER_LIMITS[plan];
-
-    const count = await prisma.shortLink.count({
-      where: {
-        userId: user.id,
-      },
-    });
-
-    if (count >= limit) {
-      return NextResponse.json(
-        {
-          error: `You have reached your limit of ${limit} links.`,
-          code: 'LIMIT_REACHED'
-        },
-        { status: 403 }
-      );
-    }
-
-    const body = await request.json();
-    const { originalUrl, alias } = body;
+    const body = await request.json().catch(() => null);
+    const originalUrl = typeof body?.originalUrl === 'string' ? body.originalUrl.trim() : '';
+    const alias = typeof body?.alias === 'string' ? body.alias.trim() : '';
 
     if (!originalUrl) {
       return NextResponse.json(
@@ -75,40 +49,73 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Check if Prisma is initialized
-    if (!prisma) {
-      console.error('Prisma client not initialized');
+    if (!isValidUrl(originalUrl)) {
       return NextResponse.json(
-        { error: 'Database not initialized. Run: npm run db:generate' },
-        { status: 500 }
+        { error: 'Please enter a valid URL (include http:// or https://)' },
+        { status: 400 }
       );
     }
 
-    // Generate a unique short code
-    let shortCode = alias || generateShortCode();
-    let attempts = 0;
+    if (alias) {
+      if (!entitlements.customSlugs) {
+        return NextResponse.json(
+          { error: 'Custom slugs are a Pro feature.', code: 'PRO_REQUIRED' },
+          { status: 403 }
+        );
+      }
 
-    // Ensure uniqueness
-    while (attempts < 10) {
-      const existing = await prisma.shortLink.findUnique({
-        where: { shortCode },
-      });
+      const slugError = validateSlug(alias);
+      if (slugError) {
+        return NextResponse.json({ error: slugError }, { status: 400 });
+      }
+    }
 
-      if (!existing) break;
+    const count = await prisma.shortLink.count({
+      where: {
+        userId: entitlements.userId,
+      },
+    });
+
+    if (count >= entitlements.linkLimit) {
+      return NextResponse.json(
+        {
+          error: `You have reached your limit of ${entitlements.linkLimit} links.`,
+          code: 'LIMIT_REACHED'
+        },
+        { status: 403 }
+      );
+    }
+
+    let shortCode: string;
+
+    if (alias) {
+      const taken = await prisma.shortLink.findUnique({ where: { shortCode: alias } });
+      if (taken) {
+        return NextResponse.json(
+          { error: 'That slug is already taken. Please pick another.', code: 'SLUG_TAKEN' },
+          { status: 409 }
+        );
+      }
+      shortCode = alias;
+    } else {
+      // Generate a unique short code
       shortCode = generateShortCode();
-      attempts++;
-    }
+      let attempts = 0;
 
-    if (attempts >= 10) {
-      return NextResponse.json(
-        { error: 'Failed to generate unique short code' },
-        { status: 500 }
-      );
+      while (await prisma.shortLink.findUnique({ where: { shortCode } })) {
+        if (++attempts >= 10) {
+          return NextResponse.json(
+            { error: 'Failed to generate unique short code' },
+            { status: 500 }
+          );
+        }
+        shortCode = generateShortCode();
+      }
     }
 
     const link = await prisma.shortLink.create({
       data: {
-        userId: user.id,
+        userId: entitlements.userId,
         originalUrl,
         shortCode,
         alias: alias || null,
@@ -130,7 +137,7 @@ export async function POST(request: NextRequest) {
 
     if (err?.code === 'P2002') {
       return NextResponse.json(
-        { error: 'This short code already exists. Please try again.' },
+        { error: 'That short link is already taken. Please try again.', code: 'SLUG_TAKEN' },
         { status: 409 }
       );
     }

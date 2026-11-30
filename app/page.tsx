@@ -8,6 +8,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useUser } from '@clerk/nextjs';
 
 import { ShortenedLink } from '../types';
+import { Entitlements } from '../lib/plans';
 import { isValidUrl } from '../utils/base62';
 import LinkCard from '../components/LinkCard';
 import Header from '../components/Header';
@@ -23,6 +24,8 @@ export default function Home() {
   const [fetching, setFetching] = useState(false);
   const [filter, setFilter] = useState('');
   const [error, setError] = useState<string | React.ReactNode>('');
+  const [slug, setSlug] = useState('');
+  const [plan, setPlan] = useState<Entitlements | null>(null);
 
   // Fetch links from database when user is signed in
   useEffect(() => {
@@ -31,6 +34,12 @@ export default function Home() {
     const checkSubscription = async () => {
       try {
         const status = await getSubscriptionStatus();
+        setPlan({
+          plan: status.plan,
+          linkLimit: status.linkLimit,
+          customSlugs: status.customSlugs,
+          editLinks: status.editLinks,
+        });
         if (status.isOverLimit) {
           router.push('/subscription-cleanup');
         }
@@ -76,16 +85,18 @@ export default function Home() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ originalUrl: url }),
+        body: JSON.stringify({ originalUrl: url, ...(slug && { alias: slug }) }),
       });
 
       if (!response.ok) {
         const errorData = await response.json();
 
-        if (errorData.code === 'LIMIT_REACHED') {
+        if (errorData.code === 'LIMIT_REACHED' || errorData.code === 'PRO_REQUIRED') {
           setError(
             <span>
-              {errorData.error} Please <Link href="/pricing" className="font-bold underline decoration-2 underline-offset-2">upgrade your plan</Link> to create more.
+              {errorData.error}{' '}
+              <Link href="/pricing" className="font-bold underline decoration-2 underline-offset-2">Upgrade to Pro</Link>
+              {errorData.code === 'LIMIT_REACHED' ? ' for unlimited links.' : ' to unlock it.'}
             </span>
           );
           return;
@@ -97,6 +108,7 @@ export default function Home() {
       const newLink = await response.json();
       setLinks(prev => [newLink, ...prev]);
       setUrl('');
+      setSlug('');
     } catch (err) {
       console.error('Full error:', err);
       // Show more detailed error message
@@ -140,6 +152,34 @@ export default function Home() {
     }
   };
 
+  // Returns an error message, or null on success
+  const handleEdit = async (id: string, originalUrl: string): Promise<string | null> => {
+    if (!isValidUrl(originalUrl)) {
+      return 'Please enter a valid URL (include http:// or https://)';
+    }
+
+    try {
+      const response = await fetch(`/api/links/${id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ originalUrl }),
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        return data.error || 'Failed to update link.';
+      }
+
+      setLinks(prev => prev.map(l => (l.id === id ? data : l)));
+      return null;
+    } catch (err) {
+      console.error('Error updating link:', err);
+      return 'Something went wrong. Please try again.';
+    }
+  };
+
   const userLinks = isSignedIn ? links : [];
   const filteredLinks = userLinks.filter(link =>
     link.originalUrl.toLowerCase().includes(filter.toLowerCase()) ||
@@ -148,6 +188,7 @@ export default function Home() {
   );
 
   const hasLinks = userLinks.length > 0;
+  const canUseSlugs = plan?.customSlugs === true;
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -204,6 +245,53 @@ export default function Home() {
                 )}
               </button>
             </div>
+
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <label
+                  className={`flex items-center rounded-xl border-2 border-ink bg-white font-mono text-sm transition-shadow focus-within:shadow-pop-sm ${canUseSlugs ? '' : 'opacity-60'}`}
+                  title={canUseSlugs ? undefined : 'Custom slugs are a Pro feature'}
+                >
+                  <span className="select-none pl-3 text-faint">url.madebyjet.dev/</span>
+                  <input
+                    type="text"
+                    autoComplete="off"
+                    aria-label="Custom slug (optional)"
+                    value={slug}
+                    onChange={(e) => setSlug(e.target.value.replace(/\s/g, ''))}
+                    disabled={!canUseSlugs}
+                    maxLength={32}
+                    placeholder="custom-slug"
+                    className="w-32 bg-transparent py-2 pr-3 outline-none placeholder:text-faint focus-visible:outline-none disabled:cursor-not-allowed sm:w-40"
+                  />
+                </label>
+                {plan && !canUseSlugs && (
+                  <Link
+                    href="/pricing"
+                    className="rotate-3 rounded-full border-2 border-ink bg-pop-yellow px-2.5 py-0.5 text-xs font-extrabold shadow-pop-sm transition-transform hover:rotate-0"
+                  >
+                    PRO
+                  </Link>
+                )}
+              </div>
+
+              {plan && (
+                plan.plan === 'pro' ? (
+                  <p className="flex items-center gap-2 text-sm font-semibold text-muted">
+                    <span className="rounded-full border-2 border-ink bg-pop-yellow px-2.5 py-0.5 text-xs font-extrabold text-ink">PRO</span>
+                    {plan.linkLimit === Infinity ? 'Unlimited links' : `${userLinks.length} of ${plan.linkLimit} links used`}
+                  </p>
+                ) : (
+                  <p className="text-sm font-semibold text-muted">
+                    <span className="font-extrabold text-ink tabular-nums">{userLinks.length}</span> of {plan.linkLimit} links used ·{' '}
+                    <Link href="/pricing" className="font-bold text-ink underline decoration-pop-pink decoration-2 underline-offset-2">
+                      Go unlimited
+                    </Link>
+                  </p>
+                )
+              )}
+            </div>
+
             <AnimatePresence>
               {error && (
                 <motion.p
@@ -261,6 +349,8 @@ export default function Home() {
                       link={link}
                       onDelete={handleDelete}
                       onVisit={handleVisit}
+                      onEdit={handleEdit}
+                      canEdit={plan?.editLinks === true}
                     />
                   ))
                 ) : (

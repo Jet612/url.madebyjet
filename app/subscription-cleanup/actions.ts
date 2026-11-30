@@ -1,41 +1,30 @@
 'use server';
 
-import { currentUser, auth } from '@clerk/nextjs/server';
+import { currentUser } from '@clerk/nextjs/server';
 import { prisma } from '@/lib/prisma';
 import { revalidatePath } from 'next/cache';
-import { TIER_LIMITS } from '@/lib/constants';
+import { getEntitlements } from '@/lib/entitlements';
 
 export async function getSubscriptionStatus() {
-  const user = await currentUser();
-  const authObj = await auth();
+  const entitlements = await getEntitlements();
 
-  if (!user) {
+  if (!entitlements) {
     throw new Error('User not found');
   }
 
-  // Check for features using Clerk billing (B2C)
-  let plan: keyof typeof TIER_LIMITS = 'generate_3_urls';
-  if (authObj.has({ feature: 'unlimited_urls' })) {
-    plan = 'unlimited_urls';
-  } else if (authObj.has({ feature: 'generate_up_to_25_links' })) {
-    plan = 'generate_up_to_25_links';
-  } else if (user.publicMetadata?.admin === true) {
-    plan = 'unlimited_urls';
-  }
-  const limit = TIER_LIMITS[plan];
-
+  const { userId, ...plan } = entitlements;
 
   const count = await prisma.shortLink.count({
     where: {
-      userId: user.id,
+      userId,
     },
   });
 
   return {
-    plan,
-    limit,
+    ...plan,
+    limit: plan.linkLimit,
     count,
-    isOverLimit: count > limit,
+    isOverLimit: count > plan.linkLimit,
   };
 }
 

@@ -8,12 +8,16 @@ import Footer from '../../components/Footer';
 
 const FAQS = [
   {
+    q: 'What do I get with Pro?',
+    a: 'Unlimited links, custom slugs (like url.madebyjet.dev/launch), and the ability to change where a link points without changing the short link or QR code.',
+  },
+  {
     q: 'Can I change plans later?',
     a: 'Yes, you can upgrade or downgrade your plan at any time.',
   },
   {
     q: 'What happens to my links if I cancel?',
-    a: 'If you have more links than your new plan allows, you will be redirected to a page where you can choose which links to keep and which to delete.',
+    a: 'Your links keep working. The Free plan allows 25 links, so if you have more than that you will be asked to choose which ones to keep. Custom slugs you already made keep working too.',
   },
 ];
 

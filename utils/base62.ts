@@ -48,10 +48,11 @@ export const generateShortCode = (): string => {
   return code.slice(0, 8);
 };
 
+/** True for absolute http(s) URLs. */
 export const isValidUrl = (url: string): boolean => {
   try {
-    new URL(url);
-    return true;
+    const { protocol } = new URL(url);
+    return protocol === 'http:' || protocol === 'https:';
   } catch {
     return false;
   }

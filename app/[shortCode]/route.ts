@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { SLUG_PATTERN } from '@/lib/plans';
 
 // GET - Redirect to original URL
 export async function GET(
@@ -9,8 +10,8 @@ export async function GET(
   try {
     const { shortCode } = await params;
 
-    // Validate short code format
-    if (!/^[a-zA-Z0-9]{6,12}$/.test(shortCode)) {
+    // Validate short code format (generated codes and custom slugs)
+    if (!SLUG_PATTERN.test(shortCode)) {
       return NextResponse.redirect(new URL('/', request.url));
     }
 
